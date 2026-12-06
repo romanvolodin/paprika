@@ -1,6 +1,7 @@
 from dmr.routing import Router, path
 
 from .views import (
+    ProjectShotNamesController,
     ShotDetailController,
     ShotFiltersController,
     ShotGroupDetailController,
@@ -44,6 +45,11 @@ router = Router(
             "projects/<int:project_id>/shot-filters/",
             ShotFiltersController.as_view(),
             name="shot-filters",
+        ),
+        path(
+            "projects/<int:project_id>/shot-names/",
+            ProjectShotNamesController.as_view(),
+            name="shot-name-list",
         ),
         path(
             "shot-groups/<int:shot_group_id>/shots/",

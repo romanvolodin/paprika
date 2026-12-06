@@ -183,6 +183,16 @@ const router = createRouter({
           ],
         },
         {
+          path: 'versions/upload',
+          name: 'version-batch-upload',
+          meta: { title: 'Пакетная загрузка версий' },
+          component: () => import('@/views/VersionBatchUploadView.vue'),
+          props: (route) => ({
+            companySlug: String(route.params.companySlug),
+            projectCode: String(route.params.projectCode),
+          }),
+        },
+        {
           path: 'tasks',
           name: 'project-tasks',
           meta: { title: 'Задачи' },

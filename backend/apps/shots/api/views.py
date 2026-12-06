@@ -39,6 +39,8 @@ from .schemas import (
     ShotGroupUpdateIn,
     ShotListOut,
     ShotListQuery,
+    ShotNameListOut,
+    ShotNameOut,
     ShotOut,
     ShotPath,
     ShotStatusCreateIn,
@@ -803,6 +805,44 @@ class ShotFiltersController(AuthenticatedController[PydanticSerializer]):
             has_unassigned=shots.filter(
                 shot_tasks__isnull=False, shot_tasks__assignee__isnull=True
             ).exists(),
+        )
+
+
+class ProjectShotNamesController(AuthenticatedController[PydanticSerializer]):
+    """`GET /api/v1/projects/<project_id>/shot-names/` - the id and name of
+    every shot of a project, for matching batch-uploaded version names.
+
+    Deliberately lighter than `ShotListController`: no thumbnails, no
+    users, no pagination - just what matching a version name to a shot
+    needs. Only the shots the user can see are returned.
+    """
+
+    @modify(
+        summary="List a project's shot names",
+        description=(
+            "Return the id and name of every shot in the project that the "
+            "current user can see, ordered by name. Intended for matching "
+            "uploaded version names to shots; there are no thumbnails, no "
+            "pagination and no other fields."
+        ),
+        response_description="The project's shot names.",
+        extra_responses=[
+            ResponseSpec(dict, status_code=HTTPStatus.NOT_FOUND),
+        ],
+        tags=["Shots"],
+    )
+    def get(self, parsed_path: Path[ProjectShotsPath]) -> ShotNameListOut:
+        project = get_project_or_404(self.request.user, parsed_path.project_id)
+
+        shots = (
+            visible_shots(self.request.user)
+            .filter(project=project)
+            .order_by("name")
+            .values_list("id", "name")
+        )
+
+        return ShotNameListOut(
+            items=[ShotNameOut(id=shot_id, name=name) for shot_id, name in shots]
         )
 
 

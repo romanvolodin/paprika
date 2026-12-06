@@ -75,6 +75,9 @@ export type ShotListQuery = NonNullable<
   operations['getShotListControllerApiV1ProjectsProjectIdShots']['parameters']['query']
 >
 
+export type ShotNameOut = components['schemas']['ShotNameOut']
+export type ShotNameListOut = components['schemas']['ShotNameListOut']
+
 export type ShotGroupOut = components['schemas']['ShotGroupOut']
 export type ShotGroupListOut = components['schemas']['ShotGroupListOut']
 export type ShotGroupCreateIn = components['schemas']['ShotGroupCreateIn']

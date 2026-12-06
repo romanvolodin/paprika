@@ -9,6 +9,7 @@ import type {
   ShotGroupUpdateIn,
   ShotListOut,
   ShotListQuery,
+  ShotNameListOut,
   ShotOut,
   ShotStatusCreateIn,
   ShotStatusListOut,
@@ -26,6 +27,16 @@ export function listShots(projectId: number, query: ShotListQuery = {}) {
 export function getShotFilters(projectId: number) {
   return apiClient
     .get<ShotFiltersOut>(`/projects/${projectId}/shot-filters/`)
+    .then((res) => res.data)
+}
+
+/**
+ * The id and name of every shot of the project the user can see. A light
+ * counterpart to `listShots`, meant for matching version names to shots.
+ */
+export function listShotNames(projectId: number) {
+  return apiClient
+    .get<ShotNameListOut>(`/projects/${projectId}/shot-names/`)
     .then((res) => res.data)
 }
 

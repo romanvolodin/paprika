@@ -243,6 +243,24 @@ class ShotListOut(pydantic.BaseModel):
     page_size: int
 
 
+class ShotNameOut(pydantic.BaseModel):
+    """A shot reduced to what matching a version name to it needs."""
+
+    id: int = pydantic.Field(description="Internal numeric shot identifier.")
+    name: str = pydantic.Field(description="Shot name.")
+
+
+class ShotNameListOut(pydantic.BaseModel):
+    """Every shot of a project the user can see, ordered by name.
+
+    Lighter than `ShotListOut` on purpose: no thumbnails, no users and
+    no pagination - only what the batch version upload matches names
+    against.
+    """
+
+    items: list[ShotNameOut]
+
+
 class ShotFiltersOut(pydantic.BaseModel):
     """Filter values that at least one shot of the project actually has."""
 

@@ -699,6 +699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/shot-names/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's shot names
+         * @description Return the id and name of every shot in the project that the current user can see, ordered by name. Intended for matching uploaded version names to shots; there are no thumbnails, no pagination and no other fields.
+         */
+        get: operations["getProjectShotNamesControllerApiV1ProjectsProjectIdShotNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/shots/": {
         parameters: {
             query?: never;
@@ -2444,6 +2464,34 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+        };
+        /**
+         * ShotNameListOut
+         * @description Every shot of a project the user can see, ordered by name.
+         *
+         *     Lighter than `ShotListOut` on purpose: no thumbnails, no users and
+         *     no pagination - only what the batch version upload matches names
+         *     against.
+         */
+        ShotNameListOut: {
+            /** Items */
+            items: components["schemas"]["ShotNameOut"][];
+        };
+        /**
+         * ShotNameOut
+         * @description A shot reduced to what matching a version name to it needs.
+         */
+        ShotNameOut: {
+            /**
+             * Id
+             * @description Internal numeric shot identifier.
+             */
+            id: number;
+            /**
+             * Name
+             * @description Shot name.
+             */
+            name: string;
         };
         /**
          * ShotOut
@@ -7225,6 +7273,76 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Raised when returned response does not match the response schema */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getProjectShotNamesControllerApiV1ProjectsProjectIdShotNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description URL path parameters identifying a project's shots collection. */
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project's shot names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotNameListOut"];
+                };
+            };
+            /** @description Raised when request components cannot be parsed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Raised when auth was not successful */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Raised when provided `Accept` header cannot be satisfied */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Raised when returned response does not match the response schema */
