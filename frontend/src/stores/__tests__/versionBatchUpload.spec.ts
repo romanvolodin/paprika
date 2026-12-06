@@ -105,6 +105,23 @@ describe('addFiles', () => {
     expect(result).toEqual({ added: 1, rejected: 1 })
     expect(store.rows.map((row) => row.name)).toEqual(['a'])
   })
+
+  it('keeps the selected files in alphabetical order of the version name', async () => {
+    const store = await readyStore([])
+
+    store.addFiles([file('b_v02.mp4'), file('c_v01.mp4'), file('a_v01.mp4')])
+
+    expect(store.rows.map((row) => row.name)).toEqual(['a_v01', 'b_v02', 'c_v01'])
+  })
+
+  it('re-sorts when more files are added later', async () => {
+    const store = await readyStore([])
+    store.addFiles([file('c_v01.mp4')])
+
+    store.addFiles([file('a_v01.mp4')])
+
+    expect(store.rows.map((row) => row.name)).toEqual(['a_v01', 'c_v01'])
+  })
 })
 
 describe('setShot', () => {
@@ -125,11 +142,7 @@ describe('startUpload', () => {
       { id: 5, name: 'PRJ_0010' },
       { id: 6, name: 'PRJ_0020' },
     ])
-    store.addFiles([
-      file('PRJ_0010_v01.mp4'),
-      file('OTHER_v01.mp4'),
-      file('PRJ_0020_v01.mp4'),
-    ])
+    store.addFiles([file('PRJ_0010_v01.mp4'), file('OTHER_v01.mp4'), file('PRJ_0020_v01.mp4')])
     const uploaded: number[] = []
     vi.mocked(versionsApi.uploadVersion).mockImplementation(async (shotId) => {
       uploaded.push(shotId)
@@ -138,8 +151,10 @@ describe('startUpload', () => {
 
     await store.startUpload()
 
+    // The rows are alphabetical, so the unmatched one sits between them.
+    expect(store.rows.map((row) => row.name)).toEqual(['OTHER_v01', 'PRJ_0010_v01', 'PRJ_0020_v01'])
     expect(uploaded).toEqual([5, 6])
-    expect(store.rows.map((row) => row.status)).toEqual(['done', 'pending', 'done'])
+    expect(store.rows.map((row) => row.status)).toEqual(['pending', 'done', 'done'])
     expect(store.isUploading).toBe(false)
   })
 

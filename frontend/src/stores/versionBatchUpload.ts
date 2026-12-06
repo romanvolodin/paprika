@@ -42,6 +42,11 @@ export interface AddFilesResult {
   rejected: number
 }
 
+// The list is shown and uploaded in alphabetical order of the version name.
+function compareRows(a: BatchUploadRow, b: BatchUploadRow): number {
+  return a.name.localeCompare(b.name) || a.file.name.localeCompare(b.file.name)
+}
+
 export const useVersionBatchUploadStore = defineStore('versionBatchUpload', () => {
   const state = ref<BatchUploadState>('loading')
   const project = ref<ProjectOut | null>(null)
@@ -95,8 +100,7 @@ export const useVersionBatchUploadStore = defineStore('versionBatchUpload', () =
       state.value = 'ready'
     } catch (error) {
       if (token !== openToken) return
-      state.value =
-        isAxiosError(error) && error.response?.status === 404 ? 'not-found' : 'error'
+      state.value = isAxiosError(error) && error.response?.status === 404 ? 'not-found' : 'error'
     }
   }
 
@@ -110,6 +114,7 @@ export const useVersionBatchUploadStore = defineStore('versionBatchUpload', () =
   /**
    * Adds the files that the upload accepts, matching each version name to
    * a shot. Files with an unsupported extension are counted, not added.
+   * The rows are kept in alphabetical order of the version name.
    */
   function addFiles(files: readonly File[]): AddFilesResult {
     let added = 0
@@ -134,6 +139,7 @@ export const useVersionBatchUploadStore = defineStore('versionBatchUpload', () =
       })
       added += 1
     }
+    if (added > 0) rows.value.sort(compareRows)
     return { added, rejected }
   }
 

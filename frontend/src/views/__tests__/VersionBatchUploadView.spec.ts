@@ -98,11 +98,12 @@ describe('VersionBatchUploadView', () => {
     ])
     await flushPromises()
 
+    // Alphabetical: OTHER_v01 (unmatched) first, PRJ_0010_v01 (matched) second.
     const rows = wrapper.findAll('[data-test="batch-row"]')
     expect(rows).toHaveLength(2)
-    expect(rows[0].find('[data-test="found"]').text()).toContain('кадр найден')
-    expect(rows[1].find('[data-test="found"]').exists()).toBe(false)
-    expect(rows[1].find('.n-select').exists()).toBe(true)
+    expect(rows[0].find('[data-test="found"]').exists()).toBe(false)
+    expect(rows[0].find('.n-select').exists()).toBe(true)
+    expect(rows[1].find('[data-test="found"]').text()).toContain('кадр найден')
   })
 
   it('uploads only the files that have a shot', async () => {
