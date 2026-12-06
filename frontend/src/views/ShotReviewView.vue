@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import ShotChatSection from '@/components/shots/ShotChatSection.vue'
 import { useProjectPermissions } from '@/composables/useProjectPermissions'
 import { PERMISSION } from '@/constants/permissions'
 import ShotPlayer from '@/components/shots/ShotPlayer.vue'
+import ShotDrawingComposer from '@/components/shots/ShotDrawingComposer.vue'
 import ShotVersionsStrip from '@/components/shots/ShotVersionsStrip.vue'
 import { useShotDetailStore } from '@/stores/shotDetail'
 import { useShotReviewStore } from '@/stores/shotReview'
@@ -15,6 +16,23 @@ const store = useShotDetailStore()
 const review = useShotReviewStore()
 const { project } = storeToRefs(store)
 const { can } = useProjectPermissions(project)
+
+// Drawing mode is held here so the composer can sit right under the player.
+const playerRef = ref<InstanceType<typeof ShotPlayer> | null>(null)
+const isDrawing = ref(false)
+
+function captureFrame(): Promise<File | null> {
+  const player = playerRef.value as { captureImage?: () => Promise<File | null> } | null
+  return player?.captureImage?.() ?? Promise.resolve(null)
+}
+
+// Switching the version (or leaving the tab) ends the drawing.
+watch(
+  () => review.current?.id,
+  () => {
+    isDrawing.value = false
+  },
+)
 
 // The version to play lives in the address: `?version=<name>`.
 const requestedName = computed(() => {
@@ -44,9 +62,20 @@ watch(requestedName, (name) => {
     <div class="shot-review__main">
       <div class="shot-review__player" data-test="player">
         <shot-player
+          ref="playerRef"
+          v-model:drawing="isDrawing"
           :state="review.state"
           :version="review.current"
           :requested-name="requestedName"
+          :can-draw="can(PERMISSION.chatWrite)"
+        />
+      </div>
+      <div v-if="isDrawing && review.current" class="shot-review__drawing" data-test="drawing">
+        <shot-drawing-composer
+          :shot-id="store.shot.id"
+          :version-id="review.current.id"
+          :capture="captureFrame"
+          @close="isDrawing = false"
         />
       </div>
       <div class="shot-review__versions" data-test="versions-strip">
@@ -88,6 +117,10 @@ watch(requestedName, (name) => {
 .shot-review__player {
   flex: 1;
   min-height: 0;
+}
+
+.shot-review__drawing {
+  flex: none;
 }
 
 .shot-review__versions {

@@ -42,6 +42,12 @@ const ChatStub = {
   template: '<div data-test="chat-section" :data-shot-id="shotId" :data-can-write="canWrite" />',
 }
 
+const ComposerStub = {
+  props: ['shotId', 'versionId', 'capture'],
+  template:
+    '<div data-test="drawing-composer-stub" :data-shot-id="shotId" :data-version-id="versionId" />',
+}
+
 async function mountReview(role: StarterRole, path = '/shot') {
   const auth = useAuthStore()
   auth.currentUser = {
@@ -92,7 +98,10 @@ async function mountReview(role: StarterRole, path = '/shot') {
   await router.isReady()
 
   const wrapper = mount(ShotReviewView, {
-    global: { plugins: [router], stubs: { ShotChatSection: ChatStub } },
+    global: {
+      plugins: [router],
+      stubs: { ShotChatSection: ChatStub, ShotDrawingComposer: ComposerStub },
+    },
   })
   await flushPromises()
   return { wrapper, router }
@@ -181,5 +190,23 @@ describe('ShotReviewView', () => {
 
     expect(router.currentRoute.value.query.version).toBe('PRJ_0010_v01')
     expect(wrapper.find('video').attributes('src')).toBe('/media/PRJ_0010_v01.mp4')
+  })
+
+  it('opens the drawing composer under the player when the pencil is clicked', async () => {
+    const { wrapper } = await mountReview('executor')
+
+    await wrapper.find('.shot-player__pencil').trigger('click')
+    await flushPromises()
+
+    const composer = wrapper.find('[data-test="drawing-composer-stub"]')
+    expect(composer.exists()).toBe(true)
+    expect(composer.attributes('data-shot-id')).toBe('5')
+    expect(composer.attributes('data-version-id')).toBe('2')
+  })
+
+  it('does not offer the pencil to a viewer who cannot write to the chat', async () => {
+    const { wrapper } = await mountReview('readonly')
+
+    expect(wrapper.find('.shot-player__pencil').exists()).toBe(false)
   })
 })
