@@ -506,4 +506,64 @@ describe('useShotsStore', () => {
       expect(store.items.map((shot) => shot.id)).toEqual([2])
     })
   })
+
+  describe('selection', () => {
+    async function openList() {
+      mockProjectLookup([buildProject()])
+      mockShotData()
+      const store = useShotsStore()
+      await store.open(company, 'PRJ')
+      return store
+    }
+
+    it('starts with nothing selected', async () => {
+      const store = await openList()
+
+      expect(store.selectedCount).toBe(0)
+      expect(store.isShotSelected(10)).toBe(false)
+    })
+
+    it('toggles a shot in and out of the selection', async () => {
+      const store = await openList()
+
+      store.toggleShotSelection(10)
+      expect(store.selectedCount).toBe(1)
+      expect(store.isShotSelected(10)).toBe(true)
+
+      store.toggleShotSelection(10)
+      expect(store.selectedCount).toBe(0)
+      expect(store.isShotSelected(10)).toBe(false)
+    })
+
+    it('keeps every ticked shot in the selection', async () => {
+      const store = await openList()
+
+      store.toggleShotSelection(10)
+      store.toggleShotSelection(11)
+      store.toggleShotSelection(12)
+
+      expect(store.selectedCount).toBe(3)
+      expect([10, 11, 12].every((id) => store.isShotSelected(id))).toBe(true)
+    })
+
+    it('clears the selection on demand', async () => {
+      const store = await openList()
+      store.toggleShotSelection(10)
+
+      store.clearShotSelection()
+
+      expect(store.selectedCount).toBe(0)
+      expect(store.isShotSelected(10)).toBe(false)
+    })
+
+    it('forgets the selection when another project is opened', async () => {
+      const store = await openList()
+      store.toggleShotSelection(10)
+
+      await store.open(company, 'PRJ')
+
+      expect(store.selectedCount).toBe(0)
+      expect(store.isShotSelected(10)).toBe(false)
+    })
+  })
 })

@@ -190,6 +190,9 @@ watch(
     <template v-else-if="shots.project">
       <div class="shots-page__heading-row">
         <h2 class="shots-page__title">Кадры</h2>
+        <span v-if="shots.selectedCount > 0" class="shots-page__selection">
+          Выбрано: {{ shots.selectedCount }}
+        </span>
         <div
           v-if="can(PERMISSION.shotImport) || can(PERMISSION.shotCreate)"
           class="shots-page__actions"
@@ -236,6 +239,9 @@ watch(
                 :shot="item"
                 :status="statusById.get(item.status_id)"
                 :to="shotRoute(item)"
+                is-selectable
+                :is-selected="shots.isShotSelected(item.id)"
+                @toggle-selection="shots.toggleShotSelection(item.id)"
               />
             </template>
           </item-list>
@@ -335,6 +341,11 @@ watch(
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
+}
+
+.shots-page__selection {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
 }
 
 .shots-page__actions {

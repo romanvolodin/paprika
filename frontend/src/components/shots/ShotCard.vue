@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import { NCheckbox } from 'naive-ui'
 import ShotStatusTag from '@/components/shots/ShotStatusTag.vue'
 import type { ShotOut, ShotStatusOut } from '@/types/api'
 
@@ -7,12 +9,41 @@ defineProps<{
   shot: ShotOut
   status?: ShotStatusOut
   to: RouteLocationRaw
+  isSelectable?: boolean
+  isSelected?: boolean
 }>()
+
+const emit = defineEmits<{ 'toggle-selection': [] }>()
+
+// The checkbox only appears while the pointer is in the top-left
+// corner, or while the card is ticked.
+const isSelectZoneHovered = ref(false)
 </script>
 
 <template>
-  <RouterLink class="shot-card" :to="to">
+  <RouterLink class="shot-card" :class="{ 'shot-card--selected': isSelected }" :to="to">
     <shot-status-tag class="status" v-if="status" :status="status" />
+
+    <div
+      v-if="isSelectable"
+      class="shot-card__select-zone"
+      @click.stop.prevent="emit('toggle-selection')"
+      @mouseenter="isSelectZoneHovered = true"
+      @mouseleave="isSelectZoneHovered = false"
+    >
+      <span
+        class="shot-card__checkbox-wrap"
+        :class="{ 'shot-card__checkbox-wrap--visible': isSelectZoneHovered || isSelected }"
+        @click.stop.prevent
+      >
+        <n-checkbox
+          class="shot-card__checkbox"
+          :checked="isSelected"
+          aria-label="Выбрать кадр"
+          @update:checked="emit('toggle-selection')"
+        />
+      </span>
+    </div>
 
     <div class="shot-card__preview">
       <img v-if="shot.thumb" :src="shot.thumb" :alt="shot.name" loading="lazy" />
@@ -47,12 +78,38 @@ defineProps<{
   background: var(--color-bg-hover);
 }
 
+.shot-card--selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
 .status {
   position: absolute;
   top: 5px;
   right: 5px;
   background-color: #00000055;
   backdrop-filter: blur(100px);
+}
+
+.shot-card__select-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33%;
+  height: 50%;
+  z-index: 1;
+  padding: var(--space-1);
+}
+
+.shot-card__checkbox-wrap {
+  display: inline-flex;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shot-card__checkbox-wrap--visible {
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .shot-card__preview {

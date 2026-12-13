@@ -59,6 +59,10 @@ export const useShotsStore = defineStore('shots', () => {
   const assigneeSelected = ref<AssigneeFilterValue[]>([])
   const assigneeInverted = ref(false)
 
+  // Shots ticked on the cards.
+  const selectedShotIds = ref<number[]>([])
+  const selectedCount = computed(() => selectedShotIds.value.length)
+
   // Only the statuses that at least one shot has, in the company's order.
   const statusOptions = computed(() => {
     const used = filterOptions.value?.status_ids ?? []
@@ -156,6 +160,7 @@ export const useShotsStore = defineStore('shots', () => {
     statusInverted.value = false
     assigneeSelected.value = []
     assigneeInverted.value = false
+    selectedShotIds.value = []
 
     try {
       const candidates = await projectsApi.listProjects(company.id, {
@@ -222,6 +227,20 @@ export const useShotsStore = defineStore('shots', () => {
     await fetchShots()
   }
 
+  function isShotSelected(id: number): boolean {
+    return selectedShotIds.value.includes(id)
+  }
+
+  function toggleShotSelection(id: number): void {
+    selectedShotIds.value = isShotSelected(id)
+      ? selectedShotIds.value.filter((candidate) => candidate !== id)
+      : [...selectedShotIds.value, id]
+  }
+
+  function clearShotSelection(): void {
+    selectedShotIds.value = []
+  }
+
   async function createShot(input: ShotCreateIn) {
     if (!project.value) return
     const created = await shotsApi.createShot(project.value.id, input)
@@ -252,6 +271,10 @@ export const useShotsStore = defineStore('shots', () => {
     statusInverted,
     assigneeSelected,
     assigneeInverted,
+    selectedCount,
+    isShotSelected,
+    toggleShotSelection,
+    clearShotSelection,
     open,
     setSearch,
     setPage,
