@@ -371,3 +371,68 @@ class ShotTaskUpdateIn(pydantic.BaseModel):
     )
     estimated_hours: Hours | None = None
     actual_hours: Hours | None = None
+
+
+class ShotTaskBulkItemIn(pydantic.BaseModel):
+    """One task to place on every selected shot.
+
+    Either `task_id` - an existing task of the project - or `name` plus
+    `type_id` - a new task. The same new task (same `name` and `type_id`)
+    given more than once is created once and shared by the shots.
+    """
+
+    task_id: int | None = None
+    name: str | None = pydantic.Field(default=None, min_length=1, max_length=255)
+    type_id: int | None = None
+
+    @pydantic.model_validator(mode="after")
+    def check_exactly_one_form(self):
+        is_existing = self.task_id is not None
+        is_new = self.name is not None or self.type_id is not None
+        if is_existing and is_new:
+            raise ValueError("Give either task_id or name with type_id, not both.")
+        if not is_existing and (self.name is None or self.type_id is None):
+            raise ValueError("Give either task_id or both name and type_id.")
+        return self
+
+
+class ShotTaskBulkCreateIn(pydantic.BaseModel):
+    """Payload for `POST /api/v1/projects/<project_id>/shot-tasks/bulk/`.
+
+    Places every task on every given shot. The tracking fields
+    (`status_id`, `assignee_id`, `estimated_hours`) apply to all the
+    placements created.
+    """
+
+    shot_ids: list[int] = pydantic.Field(min_length=1)
+    tasks: list[ShotTaskBulkItemIn] = pydantic.Field(min_length=1)
+    status_id: int | None = None
+    assignee_id: int | None = None
+    estimated_hours: Hours | None = None
+
+
+class ShotTaskSkippedOut(pydantic.BaseModel):
+    """A task that was already placed on a shot and so was skipped."""
+
+    shot_id: int
+    task_id: int
+    task_code: str
+    task_name: str
+
+
+class ShotTaskBulkCreateOut(pydantic.BaseModel):
+    """Result of a bulk placement."""
+
+    shot_tasks_created: int = pydantic.Field(
+        description="How many placements were created."
+    )
+    tasks_created: int = pydantic.Field(description="How many new tasks were created.")
+    skipped: list[ShotTaskSkippedOut] = pydantic.Field(
+        description="Tasks that were already on a shot and so were skipped."
+    )
+
+
+class ProjectShotTasksBulkPath(pydantic.BaseModel):
+    """URL path parameters identifying a project's bulk shot tasks endpoint."""
+
+    project_id: int = pydantic.Field(gt=0)

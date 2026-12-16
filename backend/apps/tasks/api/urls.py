@@ -1,6 +1,7 @@
 from dmr.routing import Router, path
 
 from .views import (
+    ShotTaskBulkCreateController,
     ShotTaskDetailController,
     ShotTaskListController,
     TaskDetailController,
@@ -44,6 +45,11 @@ router = Router(
             "tasks/<int:task_id>/",
             TaskDetailController.as_view(),
             name="task-detail",
+        ),
+        path(
+            "projects/<int:project_id>/shot-tasks/bulk/",
+            ShotTaskBulkCreateController.as_view(),
+            name="shot-task-bulk",
         ),
         path(
             "shots/<int:shot_id>/tasks/",

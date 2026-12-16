@@ -271,6 +271,7 @@ export const useShotsStore = defineStore('shots', () => {
     statusInverted,
     assigneeSelected,
     assigneeInverted,
+    selectedShotIds,
     selectedCount,
     isShotSelected,
     toggleShotSelection,

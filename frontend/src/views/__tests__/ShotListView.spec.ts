@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { NConfigProvider, NMessageProvider } from 'naive-ui'
+import { NConfigProvider, NDialogProvider, NMessageProvider } from 'naive-ui'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ShotListView from '@/views/ShotListView.vue'
 import { useCurrentCompanyStore } from '@/stores/currentCompany'
@@ -84,7 +84,9 @@ async function mountView() {
         default: () =>
           h(NMessageProvider, null, {
             default: () =>
-              h(ShotListView, { companySlug: 'acme', projectCode: 'PRJ' }),
+              h(NDialogProvider, null, {
+                default: () => h(ShotListView, { companySlug: 'acme', projectCode: 'PRJ' }),
+              }),
           }),
       }),
   })
@@ -137,5 +139,23 @@ describe('ShotListView', () => {
 
     expect(wrapper.text()).toContain('Выбрано: 1')
     expect(wrapper.get('a.shot-card').classes()).toContain('shot-card--selected')
+  })
+
+  it('offers the bulk "add tasks" action once shots are selected', async () => {
+    vi.mocked(projectsApi.listProjects).mockResolvedValue({
+      items: [{ ...project, my_permissions: ['task.create'] }],
+      total: 1,
+      page: 1,
+      page_size: 1,
+    })
+    const wrapper = await mountView()
+
+    expect(wrapper.text()).not.toContain('Действия')
+
+    await wrapper.get('.shot-card__select-zone').trigger('mouseenter')
+    await wrapper.get('.shot-card .n-checkbox').trigger('click')
+    await nextTick()
+
+    expect(wrapper.text()).toContain('Действия')
   })
 })

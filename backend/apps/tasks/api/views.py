@@ -36,11 +36,15 @@ from apps.users.models import User
 from .schemas import (
     CompanyTaskStatusesPath,
     CompanyTaskTypesPath,
+    ProjectShotTasksBulkPath,
     ProjectTasksPath,
+    ShotTaskBulkCreateIn,
+    ShotTaskBulkCreateOut,
     ShotTaskCreateIn,
     ShotTaskListOut,
     ShotTaskOut,
     ShotTaskPath,
+    ShotTaskSkippedOut,
     ShotTasksPath,
     ShotTaskUpdateIn,
     TaskCreateIn,
@@ -1128,3 +1132,167 @@ class ShotTaskDetailController(AuthenticatedController[PydanticSerializer]):
         require_project_perm(self.request.user, shot_task.shot.project, P.TASK_DELETE)
         shot_task.delete()
         return None
+
+
+class ShotTaskBulkCreateController(AuthenticatedController[PydanticSerializer]):
+    """`POST /api/v1/projects/<project_id>/shot-tasks/bulk/` - place several
+    tasks on several shots in one request.
+    """
+
+    @modify(
+        status_code=HTTPStatus.CREATED,
+        summary="Place tasks on several shots",
+        description=(
+            "Place every given task on every given shot in one request. "
+            "Each task is either an existing one of the project (`task_id`) "
+            "or a new one (`name` plus `type_id`); a new task with the same "
+            "name and type is created once and shared by all the shots. "
+            "`status_id` defaults to the company's default task status; "
+            "`assignee_id` must be a project member whose role allows "
+            "working on tasks (`task.update_own`); `estimated_hours` "
+            "applies to every placement. A task that is already on a shot "
+            "is skipped and reported in `skipped`. Needs the `task.create` "
+            "permission."
+        ),
+        response_description="Counts of what was created and what was skipped.",
+        extra_responses=[
+            ResponseSpec(dict, status_code=HTTPStatus.NOT_FOUND),
+            ResponseSpec(dict, status_code=HTTPStatus.BAD_REQUEST),
+            ResponseSpec(dict, status_code=HTTPStatus.FORBIDDEN),
+        ],
+        tags=["Shot tasks"],
+    )
+    def post(
+        self,
+        parsed_path: Path[ProjectShotTasksBulkPath],
+        parsed_body: Body[ShotTaskBulkCreateIn],
+    ) -> ShotTaskBulkCreateOut:
+        project = get_project_or_404(self.request.user, parsed_path.project_id)
+        require_project_perm(self.request.user, project, P.TASK_CREATE)
+
+        shot_ids = list(dict.fromkeys(parsed_body.shot_ids))
+        shots = {
+            shot.id: shot
+            for shot in visible_shots(self.request.user).filter(
+                project=project, pk__in=shot_ids
+            )
+        }
+        missing_shots = [shot_id for shot_id in shot_ids if shot_id not in shots]
+        if missing_shots:
+            raise _bad_request(
+                self,
+                f"Shots with ids {missing_shots} were not found in this project.",
+                ["shot_ids"],
+            )
+
+        existing_ids = [
+            item.task_id for item in parsed_body.tasks if item.task_id is not None
+        ]
+        existing_tasks = {
+            task.id: task
+            for task in Task.objects.filter(project=project, pk__in=existing_ids)
+        }
+        missing_tasks = [
+            task_id for task_id in existing_ids if task_id not in existing_tasks
+        ]
+        if missing_tasks:
+            raise _bad_request(
+                self,
+                f"Tasks with ids {missing_tasks} were not found in this project.",
+                ["tasks"],
+            )
+
+        # New tasks, keyed by (name, type_id) so the same one is created
+        # once and shared by every shot. Types are validated here so a
+        # bad id fails before anything is written.
+        new_task_types: dict[tuple[str, int], TaskType] = {}
+        for item in parsed_body.tasks:
+            if item.task_id is None:
+                task_type = _resolve_task_type(self, project, item.type_id)
+                new_task_types.setdefault((item.name, item.type_id), task_type)
+
+        status = _resolve_status_for_create(self, project, parsed_body.status_id)
+        assignee = (
+            _resolve_assignee(self, project, parsed_body.assignee_id)
+            if parsed_body.assignee_id is not None
+            else None
+        )
+
+        created_new: dict[tuple[str, int], Task] = {}
+        skipped: list[ShotTaskSkippedOut] = []
+        created_count = 0
+
+        with transaction.atomic():
+            for (name, type_id), task_type in new_task_types.items():
+                created_new[(name, type_id)] = Task.objects.create(
+                    project=project,
+                    type=task_type,
+                    name=name,
+                    description="",
+                    created_by=self.request.user,
+                    updated_by=self.request.user,
+                )
+
+            # The task behind every item, in order, without repeats.
+            tasks_in_order: list[Task] = []
+            seen_task_ids: set[int] = set()
+            for item in parsed_body.tasks:
+                task = (
+                    existing_tasks[item.task_id]
+                    if item.task_id is not None
+                    else created_new[(item.name, item.type_id)]
+                )
+                if task.id not in seen_task_ids:
+                    seen_task_ids.add(task.id)
+                    tasks_in_order.append(task)
+
+            already_placed = set(
+                ShotTask.objects.filter(
+                    shot_id__in=shot_ids, task__in=tasks_in_order
+                ).values_list("task_id", "shot_id")
+            )
+
+            for task in tasks_in_order:
+                for shot_id in shot_ids:
+                    if (task.id, shot_id) in already_placed:
+                        skipped.append(
+                            ShotTaskSkippedOut(
+                                shot_id=shot_id,
+                                task_id=task.id,
+                                task_code=task.code,
+                                task_name=task.name,
+                            )
+                        )
+                        continue
+                    # A savepoint per insert so a lost race on
+                    # `unique_task_per_shot` skips this pair instead of
+                    # aborting the whole bulk.
+                    try:
+                        with transaction.atomic():
+                            shot_task = ShotTask.objects.create(
+                                task=task,
+                                shot=shots[shot_id],
+                                status=status,
+                                assignee=assignee,
+                                estimated_hours=parsed_body.estimated_hours,
+                                created_by=self.request.user,
+                                updated_by=self.request.user,
+                            )
+                    except IntegrityError:
+                        skipped.append(
+                            ShotTaskSkippedOut(
+                                shot_id=shot_id,
+                                task_id=task.id,
+                                task_code=task.code,
+                                task_name=task.name,
+                            )
+                        )
+                        continue
+                    record_task_added(shot_task, self.request.user)
+                    created_count += 1
+
+        return ShotTaskBulkCreateOut(
+            shot_tasks_created=created_count,
+            tasks_created=len(created_new),
+            skipped=skipped,
+        )

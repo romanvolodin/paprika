@@ -1,5 +1,7 @@
 import { apiClient } from './client'
 import type {
+  ShotTaskBulkCreateIn,
+  ShotTaskBulkCreateOut,
   ShotTaskCreateIn,
   ShotTaskListOut,
   ShotTaskOut,
@@ -46,6 +48,12 @@ export function listShotTasks(shotId: number) {
 
 export function createShotTask(shotId: number, input: ShotTaskCreateIn) {
   return apiClient.post<ShotTaskOut>(`/shots/${shotId}/tasks/`, input).then((res) => res.data)
+}
+
+export function bulkCreateShotTasks(projectId: number, input: ShotTaskBulkCreateIn) {
+  return apiClient
+    .post<ShotTaskBulkCreateOut>(`/projects/${projectId}/shot-tasks/bulk/`, input)
+    .then((res) => res.data)
 }
 
 export function updateShotTask(shotTaskId: number, input: ShotTaskUpdateIn) {

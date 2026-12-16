@@ -719,6 +719,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/shot-tasks/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place tasks on several shots
+         * @description Place every given task on every given shot in one request. Each task is either an existing one of the project (`task_id`) or a new one (`name` plus `type_id`); a new task with the same name and type is created once and shared by all the shots. `status_id` defaults to the company's default task status; `assignee_id` must be a project member whose role allows working on tasks (`task.update_own`); `estimated_hours` applies to every placement. A task that is already on a shot is skipped and reported in `skipped`. Needs the `task.create` permission.
+         */
+        post: operations["postShotTaskBulkCreateControllerApiV1ProjectsProjectIdShotTasksBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/shots/": {
         parameters: {
             query?: never;
@@ -2658,6 +2678,81 @@ export interface components {
             is_default?: boolean | null;
         };
         /**
+         * ShotTaskBulkCreateIn
+         * @description Payload for `POST /api/v1/projects/<project_id>/shot-tasks/bulk/`.
+         *
+         *     Places every task on every given shot. The tracking fields
+         *     (`status_id`, `assignee_id`, `estimated_hours`) apply to all the
+         *     placements created.
+         */
+        ShotTaskBulkCreateIn: {
+            /** Shot Ids */
+            shot_ids: number[];
+            /** Tasks */
+            tasks: components["schemas"]["ShotTaskBulkItemIn"][];
+            /**
+             * Status Id
+             * @default null
+             */
+            status_id?: number | null;
+            /**
+             * Assignee Id
+             * @default null
+             */
+            assignee_id?: number | null;
+            /**
+             * Estimated Hours
+             * @default null
+             */
+            estimated_hours?: number | string | null;
+        };
+        /**
+         * ShotTaskBulkCreateOut
+         * @description Result of a bulk placement.
+         */
+        ShotTaskBulkCreateOut: {
+            /**
+             * Shot Tasks Created
+             * @description How many placements were created.
+             */
+            shot_tasks_created: number;
+            /**
+             * Tasks Created
+             * @description How many new tasks were created.
+             */
+            tasks_created: number;
+            /**
+             * Skipped
+             * @description Tasks that were already on a shot and so were skipped.
+             */
+            skipped: components["schemas"]["ShotTaskSkippedOut"][];
+        };
+        /**
+         * ShotTaskBulkItemIn
+         * @description One task to place on every selected shot.
+         *
+         *     Either `task_id` - an existing task of the project - or `name` plus
+         *     `type_id` - a new task. The same new task (same `name` and `type_id`)
+         *     given more than once is created once and shared by the shots.
+         */
+        ShotTaskBulkItemIn: {
+            /**
+             * Task Id
+             * @default null
+             */
+            task_id?: number | null;
+            /**
+             * Name
+             * @default null
+             */
+            name?: string | null;
+            /**
+             * Type Id
+             * @default null
+             */
+            type_id?: number | null;
+        };
+        /**
          * ShotTaskCreateIn
          * @description Payload for `POST /api/v1/shots/<shot_id>/tasks/`.
          */
@@ -2739,6 +2834,20 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * ShotTaskSkippedOut
+         * @description A task that was already placed on a shot and so was skipped.
+         */
+        ShotTaskSkippedOut: {
+            /** Shot Id */
+            shot_id: number;
+            /** Task Id */
+            task_id: number;
+            /** Task Code */
+            task_code: string;
+            /** Task Name */
+            task_name: string;
         };
         /**
          * ShotTaskUpdateIn
@@ -7323,6 +7432,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Raised when provided `Accept` header cannot be satisfied */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Raised when returned response does not match the response schema */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    postShotTaskBulkCreateControllerApiV1ProjectsProjectIdShotTasksBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description URL path parameters identifying a project's bulk shot tasks endpoint. */
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Payload for `POST /api/v1/projects/<project_id>/shot-tasks/bulk/`.
+         *
+         *     Places every task on every given shot. The tracking fields
+         *     (`status_id`, `assignee_id`, `estimated_hours`) apply to all the
+         *     placements created.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotTaskBulkCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Counts of what was created and what was skipped. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotTaskBulkCreateOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Raised when auth was not successful */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Not Found */

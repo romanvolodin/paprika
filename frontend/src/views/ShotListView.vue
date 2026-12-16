@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import {
   NButton,
+  NDropdown,
   NIcon,
   NInput,
   NPagination,
@@ -19,6 +20,7 @@ import ShotCard from '@/components/shots/ShotCard.vue'
 import ShotFilterSection from '@/components/shots/ShotFilterSection.vue'
 import ShotFormModal, { type ShotFormValues } from '@/components/shots/ShotFormModal.vue'
 import ShotStatusTag from '@/components/shots/ShotStatusTag.vue'
+import ShotTasksBulkModal from '@/components/shots/ShotTasksBulkModal.vue'
 import { useProjectPermissions } from '@/composables/useProjectPermissions'
 import { PERMISSION } from '@/constants/permissions'
 import { PAGE_SIZE_OPTIONS } from '@/composables/usePageSize'
@@ -54,6 +56,23 @@ const pageSizeOptions = PAGE_SIZE_OPTIONS.map((size) => ({
 const searchInput = ref('')
 const isFormOpen = ref(false)
 const isSaving = ref(false)
+const isBulkOpen = ref(false)
+
+const bulkMenuOptions = [{ label: 'Добавить задачи', key: 'add-tasks' }]
+
+function handleBulkSelect(key: string | number) {
+  if (key === 'add-tasks') isBulkOpen.value = true
+}
+
+function handleBulkSubmitted() {
+  shots.clearShotSelection()
+}
+
+const selectedShotNames = computed<Record<number, string>>(() => {
+  const names: Record<number, string> = {}
+  for (const shot of shots.items) names[shot.id] = shot.name
+  return names
+})
 
 async function handleCreate(values: ShotFormValues) {
   isSaving.value = true
@@ -193,6 +212,14 @@ watch(
         <span v-if="shots.selectedCount > 0" class="shots-page__selection">
           Выбрано: {{ shots.selectedCount }}
         </span>
+        <n-dropdown
+          v-if="shots.selectedCount > 0 && can(PERMISSION.taskCreate)"
+          trigger="click"
+          :options="bulkMenuOptions"
+          @select="handleBulkSelect"
+        >
+          <n-button size="small">Действия</n-button>
+        </n-dropdown>
         <div
           v-if="can(PERMISSION.shotImport) || can(PERMISSION.shotCreate)"
           class="shots-page__actions"
@@ -286,6 +313,17 @@ watch(
         :groups="shots.groups"
         :is-submitting="isSaving"
         @submit="handleCreate"
+      />
+
+      <shot-tasks-bulk-modal
+        v-if="isBulkOpen"
+        v-model:show="isBulkOpen"
+        :shot-ids="shots.selectedShotIds"
+        :shot-names="selectedShotNames"
+        :project-id="shots.project.id"
+        :company-id="shots.project.company_id"
+        :members="shots.members"
+        @submitted="handleBulkSubmitted"
       />
     </template>
   </div>
