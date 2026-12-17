@@ -216,7 +216,13 @@ class TestShotFilterOptions:
 
         body = auth_client.get(self._url(project)).json()
 
-        assert body == {"status_ids": [], "assignee_ids": [], "has_unassigned": False}
+        assert body == {
+            "status_ids": [],
+            "assignee_ids": [],
+            "has_unassigned": False,
+            "has_no_tasks": False,
+            "task_options": [],
+        }
 
     def test_a_role_that_sees_everything_gets_every_value(
         self,

@@ -13,7 +13,6 @@ import {
   type DataTableColumns,
 } from 'naive-ui'
 import { SearchOutline } from '@vicons/ionicons5'
-import { storeToRefs } from 'pinia'
 import ItemList from '@/components/common/ItemList.vue'
 import ViewModeSwitch from '@/components/common/ViewModeSwitch.vue'
 import ShotCard from '@/components/shots/ShotCard.vue'
@@ -21,6 +20,7 @@ import ShotFilterSection from '@/components/shots/ShotFilterSection.vue'
 import ShotFormModal, { type ShotFormValues } from '@/components/shots/ShotFormModal.vue'
 import ShotStatusTag from '@/components/shots/ShotStatusTag.vue'
 import ShotTasksBulkModal from '@/components/shots/ShotTasksBulkModal.vue'
+import * as shotsApi from '@/api/shots'
 import { useProjectPermissions } from '@/composables/useProjectPermissions'
 import { PERMISSION } from '@/constants/permissions'
 import { PAGE_SIZE_OPTIONS } from '@/composables/usePageSize'
@@ -33,18 +33,22 @@ import type { ShotOut } from '@/types/api'
 const props = defineProps<{ companySlug: string; projectCode: string }>()
 
 const router = useRouter()
-const shots = useShotsStore()
+const shotsStore = useShotsStore()
 const currentCompany = useCurrentCompanyStore()
 
 const message = useMessage()
-const { project } = storeToRefs(shots)
-const { can, seesAllShots } = useProjectPermissions(project)
+const { can, seesAllShots } = useProjectPermissions(
+  computed(() => shotsStore.project),
+)
 
 // An empty list is only "nothing assigned yet" when no search or filter
 // narrows it down.
 const emptyText = computed(() => {
   const narrowed =
-    shots.search !== '' || shots.statusSelected.length > 0 || shots.assigneeSelected.length > 0
+    shotsStore.search !== '' ||
+    shotsStore.statusSelected.length > 0 ||
+    shotsStore.assigneeSelected.length > 0 ||
+    shotsStore.taskSelected.length > 0
   return seesAllShots.value || narrowed ? undefined : 'Вам пока ничего не назначено'
 })
 
@@ -64,20 +68,27 @@ function handleBulkSelect(key: string | number) {
   if (key === 'add-tasks') isBulkOpen.value = true
 }
 
-function handleBulkSubmitted() {
-  shots.clearShotSelection()
+async function handleBulkSubmitted() {
+  const store = useShotsStore()
+  store.clearShotSelection()
+  // Refresh filter options so the task list reflects new assignments.
+  await shotsApi
+    .getShotFilters(store.project!.id)
+    .then(store.applyFilterOptions)
+    .catch(() => undefined)
+  await store.fetchShots()
 }
 
 const selectedShotNames = computed<Record<number, string>>(() => {
   const names: Record<number, string> = {}
-  for (const shot of shots.items) names[shot.id] = shot.name
+  for (const shot of shotsStore.items) names[shot.id] = shot.name
   return names
 })
 
 async function handleCreate(values: ShotFormValues) {
   isSaving.value = true
   try {
-    await shots.createShot(values)
+    await shotsStore.createShot(values)
     isFormOpen.value = false
     message.success('Кадр создан.')
   } catch (error) {
@@ -100,7 +111,7 @@ function goToImport() {
 }
 
 const debouncedSearch = useDebounceFn((value: string) => {
-  shots.setSearch(value)
+  shotsStore.setSearch(value)
 }, 300)
 
 function handleSearchInput(value: string) {
@@ -109,7 +120,7 @@ function handleSearchInput(value: string) {
 }
 
 const statusFilterOptions = computed(() =>
-  shots.statusOptions.map((status) => ({
+  shotsStore.statusOptions.map((status) => ({
     value: status.id,
     label: status.name,
     color: status.color,
@@ -117,15 +128,18 @@ const statusFilterOptions = computed(() =>
 )
 
 const hasFilters = computed(
-  () => shots.statusOptions.length > 0 || shots.assigneeOptions.length > 0,
+  () =>
+    shotsStore.statusOptions.length > 0 ||
+    shotsStore.assigneeOptions.length > 0 ||
+    shotsStore.taskOptions.length > 0,
 )
 
 function handleStatusFilter(selected: (number | 'none')[], inverted: boolean) {
-  shots.setStatusFilter(selected as number[], inverted)
+  shotsStore.setStatusFilter(selected as number[], inverted)
 }
 
-const statusById = computed(() => new Map(shots.statuses.map((status) => [status.id, status])))
-const groupById = computed(() => new Map(shots.groups.map((group) => [group.id, group])))
+const statusById = computed(() => new Map(shotsStore.statuses.map((status) => [status.id, status])))
+const groupById = computed(() => new Map(shotsStore.groups.map((group) => [group.id, group])))
 
 function shotRoute(shot: ShotOut) {
   return {
@@ -183,14 +197,14 @@ watch(
   ([companySlug, projectCode]) => {
     const company = currentCompany.companies.find((candidate) => candidate.slug === companySlug)
     if (!company) {
-      shots.state = 'not-found'
+      shotsStore.state = 'not-found'
       return
     }
     if (currentCompany.currentCompanyId !== company.id) {
       currentCompany.selectCompany(company.id)
     }
     searchInput.value = ''
-    shots.open(company, projectCode)
+    shotsStore.open(company, projectCode)
   },
   { immediate: true },
 )
@@ -198,22 +212,22 @@ watch(
 
 <template>
   <div class="shots-page">
-    <p v-if="shots.state === 'not-found'" class="shots-page__message">
+    <p v-if="shotsStore.state === 'not-found'" class="shots-page__message">
       Проект не найден или у вас нет к нему доступа.
     </p>
 
-    <p v-else-if="shots.state === 'error'" class="shots-page__message">
+    <p v-else-if="shotsStore.state === 'error'" class="shots-page__message">
       Не удалось загрузить кадры. Попробуйте обновить страницу.
     </p>
 
-    <template v-else-if="shots.project">
+    <template v-else-if="shotsStore.project">
       <div class="shots-page__heading-row">
         <h2 class="shots-page__title">Кадры</h2>
-        <span v-if="shots.selectedCount > 0" class="shots-page__selection">
-          Выбрано: {{ shots.selectedCount }}
+        <span v-if="shotsStore.selectedCount > 0" class="shots-page__selection">
+          Выбрано: {{ shotsStore.selectedCount }}
         </span>
         <n-dropdown
-          v-if="shots.selectedCount > 0 && can(PERMISSION.taskCreate)"
+          v-if="shotsStore.selectedCount > 0 && can(PERMISSION.taskCreate)"
           trigger="click"
           :options="bulkMenuOptions"
           @select="handleBulkSelect"
@@ -254,10 +268,10 @@ watch(
       <div class="shots-page__body">
         <div class="shots-page__main">
           <item-list
-            :items="shots.items"
+            :items="shotsStore.items"
             :columns="columns"
             :mode="viewMode"
-            :loading="shots.isLoading"
+            :loading="shotsStore.isLoading"
             :empty-text="emptyText"
             :row-key="(shot: ShotOut) => shot.id"
           >
@@ -267,41 +281,49 @@ watch(
                 :status="statusById.get(item.status_id)"
                 :to="shotRoute(item)"
                 is-selectable
-                :is-selected="shots.isShotSelected(item.id)"
-                @toggle-selection="shots.toggleShotSelection(item.id)"
+                :is-selected="shotsStore.isShotSelected(item.id)"
+                @toggle-selection="shotsStore.toggleShotSelection(item.id)"
               />
             </template>
           </item-list>
 
           <div class="shots-page__pagination">
             <n-pagination
-              :page="shots.page"
-              :page-size="shots.pageSize"
-              :item-count="shots.total"
+              :page="shotsStore.page"
+              :page-size="shotsStore.pageSize"
+              :item-count="shotsStore.total"
               :page-sizes="pageSizeOptions"
               show-size-picker
-              @update:page="shots.setPage"
-              @update:page-size="shots.setPageSize"
+              @update:page="shotsStore.setPage"
+              @update:page-size="shotsStore.setPageSize"
             />
           </div>
         </div>
 
         <aside v-if="hasFilters" class="shots-page__filters">
           <shot-filter-section
-            v-if="shots.statusOptions.length > 0"
+            v-if="shotsStore.statusOptions.length > 0"
             title="Статус"
             :options="statusFilterOptions"
-            :selected="shots.statusSelected"
-            :inverted="shots.statusInverted"
+            :selected="shotsStore.statusSelected"
+            :inverted="shotsStore.statusInverted"
             @change="handleStatusFilter"
           />
           <shot-filter-section
-            v-if="shots.assigneeOptions.length > 0"
+            v-if="shotsStore.assigneeOptions.length > 0"
             title="Исполнитель"
-            :options="shots.assigneeOptions"
-            :selected="shots.assigneeSelected"
-            :inverted="shots.assigneeInverted"
-            @change="shots.setAssigneeFilter"
+            :options="shotsStore.assigneeOptions"
+            :selected="shotsStore.assigneeSelected"
+            :inverted="shotsStore.assigneeInverted"
+            @change="shotsStore.setAssigneeFilter"
+          />
+          <shot-filter-section
+            v-if="shotsStore.taskOptions.length > 0"
+            title="Задача"
+            :options="shotsStore.taskOptions"
+            :selected="shotsStore.taskSelected"
+            :inverted="shotsStore.taskInverted"
+            @change="shotsStore.setTaskFilter"
           />
         </aside>
       </div>
@@ -309,8 +331,8 @@ watch(
       <shot-form-modal
         v-model:show="isFormOpen"
         mode="create"
-        :statuses="shots.statuses"
-        :groups="shots.groups"
+        :statuses="shotsStore.statuses"
+        :groups="shotsStore.groups"
         :is-submitting="isSaving"
         @submit="handleCreate"
       />
@@ -318,11 +340,11 @@ watch(
       <shot-tasks-bulk-modal
         v-if="isBulkOpen"
         v-model:show="isBulkOpen"
-        :shot-ids="shots.selectedShotIds"
+        :shot-ids="shotsStore.selectedShotIds"
         :shot-names="selectedShotNames"
-        :project-id="shots.project.id"
-        :company-id="shots.project.company_id"
-        :members="shots.members"
+        :project-id="shotsStore.project.id"
+        :company-id="shotsStore.project.company_id"
+        :members="shotsStore.members"
         @submitted="handleBulkSubmitted"
       />
     </template>

@@ -25,6 +25,14 @@ export interface AssigneeFilterOption {
   label: string
 }
 
+/** A task id, or `'none'` for shots with no tasks. */
+export type TaskFilterValue = number | 'none'
+
+export interface TaskFilterOption {
+  value: TaskFilterValue
+  label: string
+}
+
 const MAX_PAGE_SIZE = 100
 
 function memberName(member: ProjectMemberOut): string {
@@ -58,6 +66,8 @@ export const useShotsStore = defineStore('shots', () => {
   const statusInverted = ref(false)
   const assigneeSelected = ref<AssigneeFilterValue[]>([])
   const assigneeInverted = ref(false)
+  const taskSelected = ref<TaskFilterValue[]>([])
+  const taskInverted = ref(false)
 
   // Shots ticked on the cards.
   const selectedShotIds = ref<number[]>([])
@@ -77,6 +87,24 @@ export const useShotsStore = defineStore('shots', () => {
     const named = members.value
       .filter((member) => filters.assignee_ids.includes(member.user_id))
       .map((member) => ({ value: member.user_id, label: memberName(member) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'ru'))
+    return [...options, ...named]
+  })
+
+  const taskOptions = computed<TaskFilterOption[]>(() => {
+    const filters = filterOptions.value
+    if (!filters) return []
+    const options: TaskFilterOption[] = []
+    // "Без задач" is only available when at least one shot has no tasks.
+    if (filters.has_no_tasks) {
+      options.push({ value: 'none', label: 'Без задач' })
+    }
+    const named = filters.task_options
+      .map((task) => ({
+        value: task.id,
+        label: `${task.name}`,
+      }))
+      // Already sorted by backend.
       .sort((a, b) => a.label.localeCompare(b.label, 'ru'))
     return [...options, ...named]
   })
@@ -103,9 +131,14 @@ export const useShotsStore = defineStore('shots', () => {
       assigneeSelected.value,
       assigneeInverted.value,
     )
+    const taskValues = effectiveValues(
+      taskOptions.value.map((option) => option.value),
+      taskSelected.value,
+      taskInverted.value,
+    )
 
     // Everything ticked and then inverted leaves nothing to show.
-    if (statusIds?.length === 0 || assignees?.length === 0) {
+    if (statusIds?.length === 0 || assignees?.length === 0 || taskValues?.length === 0) {
       items.value = []
       total.value = 0
       return
@@ -119,6 +152,7 @@ export const useShotsStore = defineStore('shots', () => {
         search: search.value || undefined,
         status: statusIds?.join(','),
         assigned_to: assignees?.join(','),
+        task: taskValues?.join(','),
       })
       if (token !== fetchToken) return
       items.value = result.items
@@ -137,8 +171,12 @@ export const useShotsStore = defineStore('shots', () => {
     assigneeSelected.value = assigneeSelected.value.filter((value) =>
       value === 'none' ? options.has_unassigned : options.assignee_ids.includes(value),
     )
+    taskSelected.value = taskSelected.value.filter((value) =>
+      value === 'none' ? options.has_no_tasks : options.task_options.some((t) => t.id === value),
+    )
     if (statusSelected.value.length === 0) statusInverted.value = false
     if (assigneeSelected.value.length === 0) assigneeInverted.value = false
+    if (taskSelected.value.length === 0) taskInverted.value = false
   }
 
   /**
@@ -160,6 +198,8 @@ export const useShotsStore = defineStore('shots', () => {
     statusInverted.value = false
     assigneeSelected.value = []
     assigneeInverted.value = false
+    taskSelected.value = []
+    taskInverted.value = false
     selectedShotIds.value = []
 
     try {
@@ -227,6 +267,13 @@ export const useShotsStore = defineStore('shots', () => {
     await fetchShots()
   }
 
+  async function setTaskFilter(selected: TaskFilterValue[], inverted: boolean) {
+    taskSelected.value = selected
+    taskInverted.value = selected.length > 0 && inverted
+    page.value = 1
+    await fetchShots()
+  }
+
   function isShotSelected(id: number): boolean {
     return selectedShotIds.value.includes(id)
   }
@@ -267,21 +314,27 @@ export const useShotsStore = defineStore('shots', () => {
     isLoading,
     statusOptions,
     assigneeOptions,
+    taskOptions,
     statusSelected,
     statusInverted,
     assigneeSelected,
     assigneeInverted,
+    taskSelected,
+    taskInverted,
     selectedShotIds,
     selectedCount,
     isShotSelected,
     toggleShotSelection,
     clearShotSelection,
     open,
+    fetchShots,
+    applyFilterOptions,
     setSearch,
     setPage,
     setPageSize,
     setStatusFilter,
     setAssigneeFilter,
+    setTaskFilter,
     createShot,
   }
 })

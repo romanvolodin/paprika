@@ -232,6 +232,12 @@ class ShotListQuery(pydantic.BaseModel):
         "at least one task assigned to one of those users. The value `none` "
         "stands for a task with no assignee and can be mixed in (`4,none`).",
     )
+    task: str | None = pydantic.Field(
+        default=None,
+        description="Comma-separated task ids, e.g. `31,37`: only shots that have "
+        "at least one of those tasks assigned. The value `none` stands for shots "
+        "with no tasks at all and can be mixed in (`31,none`).",
+    )
 
 
 class ShotListOut(pydantic.BaseModel):
@@ -261,6 +267,14 @@ class ShotNameListOut(pydantic.BaseModel):
     items: list[ShotNameOut]
 
 
+class TaskFilterOptionOut(pydantic.BaseModel):
+    """A task available as a shot list filter value."""
+
+    id: int = pydantic.Field(description="Internal numeric task identifier.")
+    code: str = pydantic.Field(description="Public task code, e.g. SKY4821.")
+    name: str = pydantic.Field(description="Task name.")
+
+
 class ShotFiltersOut(pydantic.BaseModel):
     """Filter values that at least one shot of the project actually has."""
 
@@ -272,6 +286,13 @@ class ShotFiltersOut(pydantic.BaseModel):
     )
     has_unassigned: bool = pydantic.Field(
         description="Whether at least one shot has a task with no assignee."
+    )
+    has_no_tasks: bool = pydantic.Field(
+        description="Whether at least one visible shot has no task assigned."
+    )
+    task_options: list[TaskFilterOptionOut] = pydantic.Field(
+        description="Tasks assigned to at least one visible shot of the project, "
+        "sorted by name then code."
     )
 
 

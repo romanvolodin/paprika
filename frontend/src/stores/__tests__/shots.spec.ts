@@ -103,6 +103,8 @@ function mockFilters(filters: Partial<ShotFiltersOut> = {}) {
     status_ids: [],
     assignee_ids: [],
     has_unassigned: false,
+    has_no_tasks: false,
+    task_options: [],
     ...filters,
   })
 }

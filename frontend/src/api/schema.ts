@@ -748,7 +748,7 @@ export interface paths {
         };
         /**
          * List a project's shots
-         * @description Return a paginated list of every shot in the given project that the current user can see, regardless of which group(s) it belongs to, optionally filtered by `search` against the name, by `status` and by `assigned_to`.
+         * @description Return a paginated list of every shot in the given project that the current user can see, regardless of which group(s) it belongs to, optionally filtered by `search` against the name, by `status`, by `assigned_to`, and by `task`.
          */
         get: operations["getShotListControllerApiV1ProjectsProjectIdShots"];
         put?: never;
@@ -2332,6 +2332,16 @@ export interface components {
              * @description Whether at least one shot has a task with no assignee.
              */
             has_unassigned: boolean;
+            /**
+             * Has No Tasks
+             * @description Whether at least one visible shot has no task assigned.
+             */
+            has_no_tasks: boolean;
+            /**
+             * Task Options
+             * @description Tasks assigned to at least one visible shot of the project, sorted by name then code.
+             */
+            task_options: components["schemas"]["TaskFilterOptionOut"][];
         };
         /**
          * ShotGroupCreateIn
@@ -2932,6 +2942,27 @@ export interface components {
              * @description Id of a task type of the project's company.
              */
             type_id: number;
+        };
+        /**
+         * TaskFilterOptionOut
+         * @description A task available as a shot list filter value.
+         */
+        TaskFilterOptionOut: {
+            /**
+             * Id
+             * @description Internal numeric task identifier.
+             */
+            id: number;
+            /**
+             * Code
+             * @description Public task code, e.g. SKY4821.
+             */
+            code: string;
+            /**
+             * Name
+             * @description Task name.
+             */
+            name: string;
         };
         /**
          * TaskListOut
@@ -7576,6 +7607,8 @@ export interface operations {
                 status?: string | null;
                 /** @description Comma-separated user ids, e.g. `4,9`: only shots that have at least one task assigned to one of those users. The value `none` stands for a task with no assignee and can be mixed in (`4,none`). */
                 assigned_to?: string | null;
+                /** @description Comma-separated task ids, e.g. `31,37`: only shots that have at least one of those tasks assigned. The value `none` stands for shots with no tasks at all and can be mixed in (`31,none`). */
+                task?: string | null;
             };
             header?: never;
             path: {
@@ -8431,6 +8464,8 @@ export interface operations {
                 status?: string | null;
                 /** @description Comma-separated user ids, e.g. `4,9`: only shots that have at least one task assigned to one of those users. The value `none` stands for a task with no assignee and can be mixed in (`4,none`). */
                 assigned_to?: string | null;
+                /** @description Comma-separated task ids, e.g. `31,37`: only shots that have at least one of those tasks assigned. The value `none` stands for shots with no tasks at all and can be mixed in (`31,none`). */
+                task?: string | null;
             };
             header?: never;
             path: {

@@ -280,7 +280,13 @@ class TestShotFilterOptions:
 
         body = auth_client.get(self._url(member_project)).json()
 
-        assert body == {"status_ids": [], "assignee_ids": [], "has_unassigned": False}
+        assert body == {
+            "status_ids": [],
+            "assignee_ids": [],
+            "has_unassigned": False,
+            "has_no_tasks": False,
+            "task_options": [],
+        }
 
     def test_not_a_member_gets_404(self, auth_client, project):
         response = auth_client.get(self._url(project))

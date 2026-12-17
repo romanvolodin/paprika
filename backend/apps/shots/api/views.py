@@ -50,6 +50,7 @@ from .schemas import (
     ShotStatusPath,
     ShotStatusUpdateIn,
     ShotUpdateIn,
+    TaskFilterOptionOut,
 )
 
 
@@ -667,6 +668,14 @@ def _filter_shots(controller, queryset, query: ShotListQuery):
         if wants_none:
             condition |= Q(shot_tasks__isnull=False, shot_tasks__assignee__isnull=True)
         queryset = queryset.filter(condition).distinct()
+    if query.task:
+        task_ids, wants_none = _parse_ids(
+            controller, query.task, "task", allow_none=True
+        )
+        condition = Q(shot_tasks__task_id__in=task_ids)
+        if wants_none:
+            condition |= Q(shot_tasks__isnull=True)
+        queryset = queryset.filter(condition).distinct()
     return queryset
 
 
@@ -684,8 +693,8 @@ class ShotListController(AuthenticatedController[PydanticSerializer]):
             "Return a paginated list of every shot in the given project "
             "that the current user can see, regardless of which group(s) "
             "it belongs to, optionally "
-            "filtered by `search` against the name, by `status` and by "
-            "`assigned_to`."
+            "filtered by `search` against the name, by `status`, by "
+            "`assigned_to`, and by `task`."
         ),
         response_description="A page of shots.",
         extra_responses=[
@@ -797,6 +806,17 @@ class ShotFiltersController(AuthenticatedController[PydanticSerializer]):
                 "shot_tasks__assignee_id", flat=True
             )
         )
+        task_options = list(
+            shots.filter(shot_tasks__isnull=False)
+            .distinct()
+            .values(
+                "shot_tasks__task_id",
+                "shot_tasks__task__code",
+                "shot_tasks__task__name",
+            )
+            .order_by("shot_tasks__task__name", "shot_tasks__task__code")
+        )
+        has_no_tasks = shots.filter(shot_tasks__isnull=True).exists()
         return ShotFiltersOut(
             status_ids=sorted(
                 shots.order_by().values_list("status_id", flat=True).distinct()
@@ -805,6 +825,15 @@ class ShotFiltersController(AuthenticatedController[PydanticSerializer]):
             has_unassigned=shots.filter(
                 shot_tasks__isnull=False, shot_tasks__assignee__isnull=True
             ).exists(),
+            has_no_tasks=has_no_tasks,
+            task_options=[
+                TaskFilterOptionOut(
+                    id=row["shot_tasks__task_id"],
+                    code=row["shot_tasks__task__code"],
+                    name=row["shot_tasks__task__name"],
+                )
+                for row in task_options
+            ],
         )
 
 

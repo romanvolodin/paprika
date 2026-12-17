@@ -119,6 +119,8 @@ describe('ShotListView', () => {
       status_ids: [],
       assignee_ids: [],
       has_unassigned: false,
+      has_no_tasks: false,
+      task_options: [],
     })
     vi.mocked(shotsApi.listShots).mockResolvedValue({
       items: [shot],
